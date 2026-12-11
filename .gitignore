@@ -1,0 +1,8 @@
+# Rahasia & keluaran build — tidak boleh masuk repo publik
+keystore/
+*.apk
+*.idsig
+*.log
+.DS_Store
+LAPORAN_AUDIT_SEBELUM_GITHUB.md
+libs/*.jar
