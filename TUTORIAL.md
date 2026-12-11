@@ -482,6 +482,35 @@ off for a few minutes — commands should still be answered.*
 
 ---
 
+
+## Riwayat Aktivitas
+## Activity History
+
+Ketuk tombol **Riwayat** di sisi kanan kartu perangkat di layar utama HP Saya
+(di HP Rumah tombolnya ada di layar utama, di bawah tombol layanan) untuk
+melihat catatan perintah terakhir beserta waktu dan hasilnya: kapan server
+dinyalakan atau dimatikan, dan berhasil atau gagal. Di HP Saya yang dicatat
+adalah perintah yang kamu kirim (Nyalakan/Matikan/Cek Status) dan balasannya;
+di HP Rumah yang dicatat adalah perintah yang diterima dan hasil
+pelaksanaannya, termasuk perintah yang ditolak karena tanda tangannya tidak
+sah. Catatan tersimpan hanya di HP itu sendiri, maksimal 100 catatan
+terakhir, dan tidak memuat rahasia apa pun (tanpa kode pengaturan, kunci,
+atau kata sandi). Tombol **Hapus Riwayat** di bagian bawah layar riwayat
+menghapus semua catatan di HP itu.
+
+*Tap the **History** button on the right side of the device card on My
+Phone's main screen (on the Home Phone the button is on the main screen,
+below the service button) to see a log of recent commands with their time
+and result: when the server was turned on or off, and whether it succeeded.
+On My Phone it records the commands you send (Turn On/Turn Off/Check Status)
+and their replies; on the Home Phone it records commands received and how
+they were carried out, including commands rejected for an invalid signature.
+Records are stored only on that phone, at most the last 100, and contain no
+secrets (no setup code, keys, or passwords). The **Clear History** button
+at the bottom of the history screen deletes all records on that phone.*
+
+---
+
 ## Pasang ulang / ganti HP
 ## Reinstalling / changing phones
 

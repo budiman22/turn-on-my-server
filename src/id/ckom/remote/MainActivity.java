@@ -32,6 +32,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
 /**
  * Turn On My Server: kendali jarak jauh server rumah dari HP.
  * Mode "HP Saya" mengirim perintah bertanda tangan HMAC, mode
@@ -59,6 +64,9 @@ import android.widget.Toast;
  * SSH sekaligus; langkah server HP Saya jadi ringkasan konfirmasi.
  * Kode pasangan lama tetap diterima. Kolom manual tidak lagi terisi
  * nilai contoh palsu: kosong dengan petunjuk contoh yang jelas.
+ * v2.6: Riwayat Aktivitas — catatan lokal maks 100 perintah + hasil
+ * (terkirim di HP Saya, diterima/ditolak di HP Rumah), tombol Riwayat
+ * di kanan kartu perangkat dan di layar utama HP Rumah.
  */
 public class MainActivity extends Activity {
     // Warna tema gelap gaya Wake On Lan
@@ -87,6 +95,7 @@ public class MainActivity extends Activity {
     private Strings s;
     private View mainView;            // layar utama, dipertahankan saat membuka pengaturan
     private boolean inSettings = false;
+    private boolean inHistory = false;
     private TextView statusView;      // teks hasil di bawah tombol
     private TextView logView;
     private TextView pubKeyView;
@@ -206,6 +215,8 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (inWizard) {
             wizardBack();
+        } else if (inHistory) {
+            closeHistory();
         } else if (inSettings) {
             // Kembali tanpa menyimpan: kolom yang diubah dibuang begitu saja.
             closeSettings();
@@ -234,6 +245,7 @@ public class MainActivity extends Activity {
         serviceDot = null; serviceTitle = null; serviceSubtitle = null;
         serverState = ST_BELUM_TAHU;
         inSettings = false;
+        inHistory = false;
         String mode = prefs.mode();
         if (Prefs.MODE_RUMAH.equals(mode)) mainView = buildRumahUi();
         else if (Prefs.MODE_SAYA.equals(mode)) mainView = buildSayaUi();
@@ -462,6 +474,189 @@ public class MainActivity extends Activity {
         if (deviceNameView != null) deviceNameView.setText(prefs.deviceName());
     }
 
+
+    // ---------- Riwayat Aktivitas (v2.6) ----------
+
+    /** Tombol Riwayat kecil untuk sisi kanan kartu perangkat. */
+    private Button historyButton() {
+        Button b = new Button(this);
+        b.setText(s.historyBtn);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(TEKS);
+        b.setBackground(roundedBg(LATAR, 12));
+        b.setPadding(dp(14), dp(10), dp(14), dp(10));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(12), 0, 0, 0);
+        b.setLayoutParams(lp);
+        b.setContentDescription(s.historyDesc);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openHistory(); }
+        });
+        return b;
+    }
+
+    /** Buka layar Riwayat Aktivitas; layar utama dipertahankan. */
+    private void openHistory() {
+        s = Strings.of(this);
+        inHistory = true;
+        setContentView(buildHistoryUi());
+    }
+
+    /** Kembali ke layar utama dari Riwayat. */
+    private void closeHistory() {
+        inHistory = false;
+        if (mainView != null) setContentView(mainView);
+        if (Prefs.MODE_RUMAH.equals(prefs.mode())) {
+            if (logView != null) {
+                logView.setText(prefs.log().isEmpty() ? s.logEmpty : prefs.log());
+            }
+            refreshServiceButton();
+        }
+    }
+
+    private View buildHistoryUi() {
+        LinearLayout root = column();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        Button back = new Button(this);
+        back.setText("\u2190");
+        back.setAllCaps(false);
+        back.setTextSize(18);
+        back.setTextColor(ABU_TERANG);
+        back.setBackground(roundedBg(KARTU, 12));
+        back.setPadding(0, 0, 0, 0);
+        back.setMinWidth(0);
+        back.setMinimumWidth(0);
+        back.setMinHeight(0);
+        back.setMinimumHeight(0);
+        back.setLayoutParams(new LinearLayout.LayoutParams(dp(42), dp(42)));
+        back.setContentDescription(s.backDesc);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeHistory(); }
+        });
+        row.addView(back);
+        TextView t = title(s.historyTitle);
+        t.setPadding(dp(12), 0, 0, 0);
+        row.addView(t);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.setMargins(0, 0, 0, dp(6));
+        row.setLayoutParams(rowLp);
+        root.addView(row);
+
+        TextView hint = new TextView(this);
+        hint.setTextColor(TEKS_REDUP);
+        hint.setTextSize(13);
+        hint.setText(s.historyHint);
+        hint.setPadding(0, 0, 0, dp(10));
+        root.addView(hint);
+
+        List<ActivityLog.Entry> entries = ActivityLog.list(this);
+        if (entries.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setTextColor(TEKS_REDUP);
+            empty.setTextSize(15);
+            empty.setText(s.historyEmpty);
+            empty.setPadding(0, dp(16), 0, 0);
+            root.addView(empty);
+        } else {
+            SimpleDateFormat fmt = new SimpleDateFormat(
+                    "d MMM yyyy \u2022 HH:mm",
+                    s.en ? Locale.ENGLISH : new Locale("id", "ID"));
+            for (ActivityLog.Entry e : entries) {
+                root.addView(historyRow(e, fmt));
+            }
+            Button clear = normalButton(s.btnClearHistory);
+            LinearLayout.LayoutParams clearLp =
+                    (LinearLayout.LayoutParams) clear.getLayoutParams();
+            clearLp.setMargins(0, dp(14), 0, dp(4));
+            clear.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(s.clearHistoryTitle)
+                            .setMessage(s.clearHistoryMsg)
+                            .setPositiveButton(s.btnClearHistory,
+                                    new DialogInterface.OnClickListener() {
+                                @Override public void onClick(
+                                        DialogInterface d, int w) {
+                                    ActivityLog.clear(MainActivity.this);
+                                    toast(s.historyCleared);
+                                    setContentView(buildHistoryUi());
+                                }
+                            })
+                            .setNegativeButton(s.cancel, null)
+                            .show();
+                }
+            });
+            root.addView(clear);
+        }
+        return scroll(root);
+    }
+
+    /** Satu baris riwayat: waktu, perintah, hasil berwarna. */
+    private View historyRow(ActivityLog.Entry e, SimpleDateFormat fmt) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        card.setBackground(roundedBg(KARTU, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(3), 0, dp(3));
+        card.setLayoutParams(lp);
+
+        TextView when = new TextView(this);
+        when.setText(fmt.format(new Date(e.timeMs)));
+        when.setTextSize(12);
+        when.setTextColor(TEKS_REDUP);
+        card.addView(when);
+
+        TextView what = new TextView(this);
+        what.setText(s.histCommand(e.command) + " \u2014 "
+                + s.histDirection(e.direction));
+        what.setTextSize(16);
+        what.setTypeface(Typeface.DEFAULT_BOLD);
+        what.setTextColor(TEKS);
+        what.setPadding(0, dp(2), 0, 0);
+        card.addView(what);
+
+        TextView result = new TextView(this);
+        result.setText(s.histResult(e.result));
+        result.setTextSize(14);
+        result.setTextColor(historyResultColor(e.result));
+        result.setPadding(0, dp(2), 0, 0);
+        card.addView(result);
+        return card;
+    }
+
+    /** Hijau berhasil, merah gagal/ditolak, abu netral/belum pasti. */
+    private int historyResultColor(String result) {
+        if (result == null) return ABU_TERANG;
+        if ("STATUS_ON".equals(result) || "WAKE_ON".equals(result)
+                || "SHUTDOWN_OFF".equals(result)
+                || "WAKE_SENT".equals(result)
+                || "SHUTDOWN_SENT".equals(result)) {
+            return HIJAU_TERANG;
+        }
+        if (result.contains("FAIL") || "NO_REPLY".equals(result)
+                || "REJECTED".equals(result)
+                || "UNKNOWN_COMMAND".equals(result)
+                || "ERROR".equals(result)) {
+            return MERAH_TERANG;
+        }
+        return ABU_TERANG;
+    }
+
     /** Layar pengaturan tersendiri: semua kolom + Simpan + Ganti Mode. */
     private View buildSettingsScreenUi() {
         LinearLayout root = column();
@@ -545,9 +740,10 @@ public class MainActivity extends Activity {
         LinearLayout root = column();
         root.addView(headerRow(s.appName));
 
-        // Kartu perangkat gaya Wake On Lan
+        // Kartu perangkat gaya Wake On Lan: teks di kiri, tombol
+        // Riwayat di area kanan kartu (v2.6).
         LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
+        card.setOrientation(LinearLayout.HORIZONTAL);
         card.setPadding(dp(16), dp(16), dp(16), dp(16));
         card.setBackground(roundedBg(KARTU, 14));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
@@ -555,32 +751,39 @@ public class MainActivity extends Activity {
         cardLp.setMargins(0, 0, 0, dp(8));
         card.setLayoutParams(cardLp);
 
+        LinearLayout cardTexts = new LinearLayout(this);
+        cardTexts.setOrientation(LinearLayout.VERTICAL);
+        cardTexts.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(cardTexts);
+
         deviceNameView = new TextView(this);
         deviceNameView.setText(prefs.deviceName());
         deviceNameView.setTextSize(20);
         deviceNameView.setTypeface(Typeface.DEFAULT_BOLD);
         deviceNameView.setLetterSpacing(0.08f);
         deviceNameView.setTextColor(TEKS);
-        card.addView(deviceNameView);
+        cardTexts.addView(deviceNameView);
 
         deviceIpView = new TextView(this);
         deviceIpView.setText(serverIpDisplay());
         deviceIpView.setTextSize(13);
         deviceIpView.setTextColor(TEKS_REDUP);
         deviceIpView.setPadding(0, dp(2), 0, 0);
-        card.addView(deviceIpView);
+        cardTexts.addView(deviceIpView);
 
         statusTitle = new TextView(this);
         statusTitle.setTextSize(14);
         statusTitle.setTypeface(Typeface.DEFAULT_BOLD);
         statusTitle.setPadding(0, dp(10), 0, 0);
-        card.addView(statusTitle);
+        cardTexts.addView(statusTitle);
 
         statusSubtitle = new TextView(this);
         statusSubtitle.setTextSize(12);
         statusSubtitle.setTextColor(TEKS_REDUP);
         statusSubtitle.setPadding(0, dp(2), 0, 0);
-        card.addView(statusSubtitle);
+        cardTexts.addView(statusSubtitle);
+        card.addView(historyButton());
         root.addView(card);
 
         // Spacer atas: sisa ruang dibagi rata di atas dan di bawah
@@ -618,7 +821,7 @@ public class MainActivity extends Activity {
         checkLp.setMargins(0, dp(10), 0, 0);
         checkButton.setTextSize(16);
         checkButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { sendCommand("STATUS"); }
+            @Override public void onClick(View v) { sendCommand("STATUS", true); }
         });
         root.addView(checkButton);
 
@@ -636,7 +839,7 @@ public class MainActivity extends Activity {
         final int gen = uiGeneration;
         root.postDelayed(new Runnable() {
             @Override public void run() {
-                if (gen == uiGeneration && !sending) sendCommand("STATUS");
+                if (gen == uiGeneration && !sending) sendCommand("STATUS", false);
             }
         }, 400);
         return scrollFill(root);
@@ -651,15 +854,15 @@ public class MainActivity extends Activity {
                     .setMessage(s.shutdownMsg)
                     .setPositiveButton(s.shutdownYes, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {
-                            sendCommand("SHUTDOWN");
+                            sendCommand("SHUTDOWN", true);
                         }
                     })
                     .setNegativeButton(s.cancel, null)
                     .show();
         } else if (serverState == ST_MATI) {
-            sendCommand("WAKE");
+            sendCommand("WAKE", true);
         } else if (serverState == ST_BELUM_TAHU) {
-            sendCommand("STATUS");
+            sendCommand("STATUS", true);
         }
         // ST_MENGECEK: abaikan, proses sedang berjalan.
     }
@@ -802,6 +1005,13 @@ public class MainActivity extends Activity {
         });
         root.addView(serviceButton);
         refreshServiceButton();
+
+        Button historyBtn = normalButton(s.historyBtn);
+        historyBtn.setContentDescription(s.historyDesc);
+        historyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openHistory(); }
+        });
+        root.addView(historyBtn);
 
         root.addView(batteryBlock(false));
 
@@ -2561,6 +2771,8 @@ public class MainActivity extends Activity {
                             } catch (Exception e) {
                                 error = e.getMessage();
                             }
+                            recordSent("STATUS", error != null ? "ERROR"
+                                    : reply == null ? "NO_REPLY" : reply);
                             final String r = reply;
                             final String err = error;
                             runOnUiThread(new Runnable() {
@@ -2668,7 +2880,13 @@ public class MainActivity extends Activity {
 
     // ---------- kirim perintah (mode HP Saya) ----------
 
-    private void sendCommand(final String command) {
+    /**
+     * Kirim perintah dari HP Saya. record=true untuk perintah yang
+     * ditekan pengguna (dicatat di Riwayat Aktivitas); cek status
+     * otomatis saat aplikasi dibuka tidak dicatat agar riwayat tidak
+     * penuh oleh cek rutin.
+     */
+    private void sendCommand(final String command, final boolean record) {
         if (sending) {
             toast(s.waitPrevious);
             return;
@@ -2689,8 +2907,9 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    runCommandFlow(gen, command);
+                    runCommandFlow(gen, command, record);
                 } catch (final Exception e) {
+                    if (record) recordSent(command, "ERROR");
                     ui(gen, new Runnable() {
                         @Override public void run() {
                             applyServerState(ST_BELUM_TAHU, s.fail(e.getMessage()));
@@ -2716,9 +2935,18 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void runCommandFlow(final int gen, String command) throws Exception {
+    /** Catat perintah terkirim + hasilnya di Riwayat Aktivitas. */
+    private void recordSent(String command, String result) {
+        ActivityLog.add(this, ActivityLog.SENT, command, result);
+    }
+
+    private void runCommandFlow(final int gen, String command,
+                                boolean record) throws Exception {
         if ("STATUS".equals(command)) {
             String reply = doSendCommand("STATUS", 30000);
+            if (record) {
+                recordSent("STATUS", reply == null ? "NO_REPLY" : reply);
+            }
             if (reply == null) {
                 ui(gen, new Runnable() {
                     @Override public void run() {
@@ -2755,6 +2983,7 @@ public class MainActivity extends Activity {
         if ("WAKE".equals(command)) {
             String reply = doSendCommand("WAKE", 30000);
             if (reply == null) {
+                if (record) recordSent("WAKE", "NO_REPLY");
                 ui(gen, new Runnable() {
                     @Override public void run() {
                         applyServerState(ST_MATI, s.notConnected);
@@ -2764,6 +2993,8 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!"WAKE_SENT".equals(reply)) {
+                if (record) recordSent("WAKE",
+                        reply.startsWith("WAKE_FAIL") ? "WAKE_FAIL" : "ERROR");
                 final String text = translateReply(reply);
                 ui(gen, new Runnable() {
                     @Override public void run() {
@@ -2779,13 +3010,16 @@ public class MainActivity extends Activity {
                     setStatus(s.wakeSentBooting);
                 }
             });
-            pollUntil(gen, true);
+            boolean confirmedOn = pollUntil(gen, true);
+            if (record) recordSent("WAKE",
+                    confirmedOn ? "WAKE_ON" : "WAKE_UNCONFIRMED");
             return;
         }
 
         if ("SHUTDOWN".equals(command)) {
             String reply = doSendCommand("SHUTDOWN", 30000);
             if (reply == null) {
+                if (record) recordSent("SHUTDOWN", "NO_REPLY");
                 ui(gen, new Runnable() {
                     @Override public void run() {
                         applyServerState(ST_MATI, s.notConnected);
@@ -2795,6 +3029,9 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!"SHUTDOWN_SENT".equals(reply)) {
+                if (record) recordSent("SHUTDOWN",
+                        reply.startsWith("SHUTDOWN_FAIL")
+                                ? "SHUTDOWN_FAIL" : "ERROR");
                 final String text = translateReply(reply);
                 ui(gen, new Runnable() {
                     @Override public void run() {
@@ -2810,7 +3047,9 @@ public class MainActivity extends Activity {
                     setStatus(s.shutdownSentWaiting);
                 }
             });
-            pollUntil(gen, false);
+            boolean confirmedOff = pollUntil(gen, false);
+            if (record) recordSent("SHUTDOWN",
+                    confirmedOff ? "SHUTDOWN_OFF" : "SHUTDOWN_UNCONFIRMED");
         }
     }
 
@@ -2818,7 +3057,7 @@ public class MainActivity extends Activity {
      * Setelah WAKE/SHUTDOWN: cek status ulang tiap 10 detik, maks 6 kali,
      * sampai keadaan yang diharapkan tercapai.
      */
-    private void pollUntil(final int gen, final boolean wantOn) throws Exception {
+    private boolean pollUntil(final int gen, final boolean wantOn) throws Exception {
         for (int i = 1; i <= 6; i++) {
             Thread.sleep(10000);
             final int attempt = i;
@@ -2837,7 +3076,7 @@ public class MainActivity extends Activity {
                         setStatus(s.alreadyOn);
                     }
                 });
-                return;
+                return true;
             }
             if (!wantOn && "STATUS_OFF".equals(reply)) {
                 ui(gen, new Runnable() {
@@ -2846,7 +3085,7 @@ public class MainActivity extends Activity {
                         setStatus(s.alreadyOff);
                     }
                 });
-                return;
+                return true;
             }
         }
         ui(gen, new Runnable() {
@@ -2860,6 +3099,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        return false;
     }
 
     /**

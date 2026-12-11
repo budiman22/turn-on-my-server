@@ -245,6 +245,16 @@ public class Strings {
     public final String wizSummaryInfo;
     public final String btnEditSettings;
     public final String serverIpNotSet;
+    // v2.6: riwayat aktivitas (catatan lokal perintah + hasil)
+    public final String historyTitle;
+    public final String historyBtn;
+    public final String historyDesc;
+    public final String historyHint;
+    public final String historyEmpty;
+    public final String btnClearHistory;
+    public final String clearHistoryTitle;
+    public final String clearHistoryMsg;
+    public final String historyCleared;
 
     private Strings(boolean en) {
         this.en = en;
@@ -566,6 +576,15 @@ public class Strings {
             wizSummaryInfo = "\u2713 Filled in automatically from the complete setup code. Nothing to type \u2014 just check and continue.";
             btnEditSettings = "Change manually";
             serverIpNotSet = "Server not set up yet \u2014 paste the complete setup code in Settings";
+            historyTitle = "Activity History";
+            historyBtn = "\u25f7 History";
+            historyDesc = "Open activity history";
+            historyHint = "The last 100 commands and their results, stored only on this phone. No secrets are recorded.";
+            historyEmpty = "No history yet.\n\nCommands you send (or that this phone receives) will appear here with their time and result \u2014 for example when the server was turned on or off, and whether it succeeded.";
+            btnClearHistory = "Clear History";
+            clearHistoryTitle = "Clear history?";
+            clearHistoryMsg = "All activity records on this phone will be deleted. Settings, pairing, and the SSH key are not affected.";
+            historyCleared = "History cleared.";
         } else {
             homePhoneSuffix = "HP Rumah";
             modePickerInfo = "Pilih peran HP ini. Bisa diganti kapan saja.\n\n"
@@ -886,6 +905,15 @@ public class Strings {
             wizSummaryInfo = "\u2713 Terisi otomatis dari kode pengaturan lengkap. Tidak ada yang perlu diketik \u2014 periksa saja lalu lanjut.";
             btnEditSettings = "Ubah manual";
             serverIpNotSet = "Server belum diatur \u2014 tempel kode pengaturan lengkap di Pengaturan";
+            historyTitle = "Riwayat Aktivitas";
+            historyBtn = "\u25f7 Riwayat";
+            historyDesc = "Buka riwayat aktivitas";
+            historyHint = "100 perintah terakhir beserta hasilnya, tersimpan hanya di HP ini. Tidak ada rahasia yang dicatat.";
+            historyEmpty = "Belum ada riwayat.\n\nPerintah yang kamu kirim (atau yang diterima HP ini) akan muncul di sini beserta waktu dan hasilnya \u2014 misalnya kapan server dinyalakan atau dimatikan, dan berhasil atau gagal.";
+            btnClearHistory = "Hapus Riwayat";
+            clearHistoryTitle = "Hapus riwayat?";
+            clearHistoryMsg = "Semua catatan aktivitas di HP ini akan dihapus. Pengaturan, pasangan, dan kunci SSH tidak terpengaruh.";
+            historyCleared = "Riwayat dihapus.";
         }
     }
 
@@ -1017,5 +1045,79 @@ public class Strings {
     public String errFieldEmpty(String fieldLabel) {
         return en ? fieldLabel + " must not be empty."
                   : fieldLabel + " tidak boleh kosong.";
+    }
+
+    /** Nama perintah riwayat dalam bahasa terpilih. */
+    public String histCommand(String command) {
+        if ("WAKE".equals(command)) return en ? "Turn On" : "Nyalakan";
+        if ("SHUTDOWN".equals(command)) return en ? "Turn Off" : "Matikan";
+        if ("STATUS".equals(command)) return en ? "Check Status" : "Cek Status";
+        return en ? "Unknown command" : "Perintah tidak dikenal";
+    }
+
+    /** Arah catatan riwayat dalam bahasa terpilih. */
+    public String histDirection(String direction) {
+        if (ActivityLog.SENT.equals(direction)) {
+            return en ? "sent from this phone" : "terkirim dari HP ini";
+        }
+        if (ActivityLog.RECEIVED.equals(direction)) {
+            return en ? "received by this phone" : "diterima HP ini";
+        }
+        return en ? "rejected by this phone" : "ditolak HP ini";
+    }
+
+    /** Hasil catatan riwayat dalam bahasa terpilih. */
+    public String histResult(String result) {
+        if (result == null) result = "";
+        boolean replyFail = result.endsWith("_REPLY_FAIL");
+        String base = replyFail
+                ? result.substring(0, result.length() - "_REPLY_FAIL".length())
+                : result;
+        String text;
+        if ("STATUS_ON".equals(base)) {
+            text = en ? "Server is ON" : "Server NYALA";
+        } else if ("STATUS_OFF".equals(base)) {
+            text = en ? "Server is OFF" : "Server MATI";
+        } else if ("WAKE_ON".equals(base)) {
+            text = en ? "Succeeded \u2014 server is ON"
+                      : "Berhasil \u2014 server NYALA";
+        } else if ("WAKE_UNCONFIRMED".equals(base)) {
+            text = en ? "Wake packet sent, server not confirmed ON yet"
+                      : "Paket bangun terkirim, server belum terkonfirmasi NYALA";
+        } else if ("WAKE_SENT".equals(base)) {
+            text = en ? "Wake packet sent" : "Paket bangun terkirim";
+        } else if ("WAKE_FAIL".equals(base)) {
+            text = en ? "Failed to send the wake packet"
+                      : "Gagal mengirim paket bangun";
+        } else if ("SHUTDOWN_OFF".equals(base)) {
+            text = en ? "Succeeded \u2014 server is OFF"
+                      : "Berhasil \u2014 server MATI";
+        } else if ("SHUTDOWN_UNCONFIRMED".equals(base)) {
+            text = en ? "Shutdown sent, server not confirmed OFF yet"
+                      : "Perintah matikan terkirim, server belum terkonfirmasi MATI";
+        } else if ("SHUTDOWN_SENT".equals(base)) {
+            text = en ? "Shutdown command run" : "Perintah matikan dijalankan";
+        } else if ("SHUTDOWN_FAIL".equals(base)) {
+            text = en ? "Failed to run shutdown" : "Gagal menjalankan perintah matikan";
+        } else if ("NO_REPLY".equals(base)) {
+            text = en ? "No reply from the Home Phone"
+                      : "Tidak ada balasan dari HP Rumah";
+        } else if ("REJECTED".equals(base)) {
+            text = en ? "Rejected \u2014 invalid signature"
+                      : "Ditolak \u2014 tanda tangan tidak sah";
+        } else if ("UNKNOWN_COMMAND".equals(base)) {
+            text = en ? "Rejected \u2014 unknown command"
+                      : "Ditolak \u2014 perintah tidak dikenal";
+        } else if ("ERROR".equals(base)) {
+            text = en ? "Failed \u2014 could not send"
+                      : "Gagal \u2014 tidak bisa mengirim";
+        } else {
+            text = en ? "Unexpected reply" : "Balasan tidak dikenal";
+        }
+        if (replyFail) {
+            text += en ? ", but the reply could not be sent"
+                       : ", tetapi balasan gagal dikirim";
+        }
+        return text;
     }
 }

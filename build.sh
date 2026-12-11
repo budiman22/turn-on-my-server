@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PROJ="$PWD"
-OUT="${1:-$PROJ/Turn-On-My-Server-v2.5.apk}"
+OUT="${1:-$PROJ/Turn-On-My-Server-v2.6.apk}"
 KEYSTORE="$PROJ/keystore/app-release.keystore"
 ALIAS="app"
 

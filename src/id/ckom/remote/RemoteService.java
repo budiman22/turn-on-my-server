@@ -222,11 +222,19 @@ public class RemoteService extends Service {
     private boolean handleMessage(final Prefs prefs, String message) {
         Crypto.Parsed parsed = Crypto.parse(message);
         if (parsed == null || !"CMD".equals(parsed.type)) return false;
-        if (!Crypto.verify(prefs.pass(), parsed)) return false;
+        if (!Crypto.verify(prefs.pass(), parsed)) {
+            // Riwayat Aktivitas: catat penolakan tanpa isi rahasia
+            // (hanya nama perintah bila dikenal, selain itu UNKNOWN).
+            ActivityLog.addRejected(this, parsed.payload,
+                    "REJECTED", parsed.nonce);
+            return false;
+        }
         final String command = parsed.payload;
         if (!"WAKE".equals(command) && !"SHUTDOWN".equals(command)
                 && !"STATUS".equals(command)) {
             log(Strings.of(this).logUnknownCmd(command));
+            ActivityLog.addRejected(this, command,
+                    "UNKNOWN_COMMAND", parsed.nonce);
             return false;
         }
         if (!prefs.rememberNonce(parsed.nonce, parsed.ts)) {
@@ -271,12 +279,22 @@ public class RemoteService extends Service {
             reply = on ? "STATUS_ON" : "STATUS_OFF";
             log(on ? s.logStatusOn : s.logStatusOff);
         }
+        boolean replySent = true;
         try {
             Ntfy.post(prefs.topic(),
                     Crypto.signReply(prefs.pass(), nonce, reply).message);
         } catch (Exception e) {
+            replySent = false;
             log(s.logReplyFail(shortMsg(e)));
         }
+        // Riwayat Aktivitas: hasil pelaksanaan perintah yang diterima.
+        // Balasan gagal (mis. "WAKE_FAIL ...") dicatat kode dasarnya
+        // saja, tanpa rincian kesalahan.
+        String result = reply;
+        int sp = result.indexOf(' ');
+        if (sp > 0) result = result.substring(0, sp);
+        if (!replySent) result = result + "_REPLY_FAIL";
+        ActivityLog.add(this, ActivityLog.RECEIVED, command, result);
     }
 
     private static String shortMsg(Exception e) {
