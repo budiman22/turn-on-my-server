@@ -35,10 +35,14 @@ Features:
   the home phone to your phone.
 - **Activity History**: the last 100 commands and their results (when the
   server was turned on/off, success or failure), stored only on each phone,
-  with no secrets recorded. Tap **History** on the device card (My Phone) or
+  with no secrets recorded. Result colors follow the server's final state:
+  green = ON, red = OFF, orange = failed/rejected/no reply, gray = not
+  confirmed yet. Tap **History** on the device card (My Phone) or
   on the main screen (Home Phone). / *Riwayat Aktivitas: 100 perintah
   terakhir beserta hasilnya (kapan server dinyalakan/dimatikan, berhasil
   atau gagal), tersimpan hanya di tiap HP, tanpa rahasia yang dicatat.
+  Warna hasil mengikuti keadaan akhir server: hijau = NYALA, merah = MATI,
+  oranye = gagal/ditolak/tidak ada balasan, abu = belum terkonfirmasi.
   Ketuk **Riwayat** di kartu perangkat (HP Saya) atau di layar utama
   (HP Rumah).*
 - Commands are HMAC-SHA256 signed with a random per-install secret, nonce

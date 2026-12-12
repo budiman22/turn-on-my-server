@@ -67,6 +67,9 @@ import java.util.Locale;
  * v2.6: Riwayat Aktivitas — catatan lokal maks 100 perintah + hasil
  * (terkirim di HP Saya, diterima/ditolak di HP Rumah), tombol Riwayat
  * di kanan kartu perangkat dan di layar utama HP Rumah.
+ * v2.7: pewarnaan hasil riwayat mengikuti keadaan akhir server —
+ * NYALA hijau, MATI merah, gagal/ditolak/tidak ada balasan oranye,
+ * belum terkonfirmasi abu.
  */
 public class MainActivity extends Activity {
     // Warna tema gelap gaya Wake On Lan
@@ -639,19 +642,29 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Hijau berhasil, merah gagal/ditolak, abu netral/belum pasti. */
+    /**
+     * Warna hasil riwayat mengikuti keadaan akhir server (v2.7):
+     * hijau = server NYALA (atau paket bangun terkirim di HP Rumah),
+     * merah = server MATI (atau perintah matikan dijalankan di HP
+     * Rumah), oranye = gagal/ditolak/tidak ada balasan (termasuk
+     * balasan yang gagal dikirim), abu = belum terkonfirmasi.
+     * Oranye untuk kegagalan supaya tidak tertukar dengan MATI yang
+     * berhasil; teksnya tetap menyebut "Gagal"/"Ditolak".
+     */
     private int historyResultColor(String result) {
         if (result == null) return ABU_TERANG;
-        if ("STATUS_ON".equals(result) || "WAKE_ON".equals(result)
-                || "SHUTDOWN_OFF".equals(result)
-                || "WAKE_SENT".equals(result)
-                || "SHUTDOWN_SENT".equals(result)) {
-            return HIJAU_TERANG;
-        }
         if (result.contains("FAIL") || "NO_REPLY".equals(result)
                 || "REJECTED".equals(result)
                 || "UNKNOWN_COMMAND".equals(result)
                 || "ERROR".equals(result)) {
+            return ORANYE_TERANG;
+        }
+        if ("STATUS_ON".equals(result) || "WAKE_ON".equals(result)
+                || "WAKE_SENT".equals(result)) {
+            return HIJAU_TERANG;
+        }
+        if ("STATUS_OFF".equals(result) || "SHUTDOWN_OFF".equals(result)
+                || "SHUTDOWN_SENT".equals(result)) {
             return MERAH_TERANG;
         }
         return ABU_TERANG;
