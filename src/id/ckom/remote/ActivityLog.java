@@ -12,7 +12,9 @@ import java.util.List;
  * tersendiri sehingga melewati restart aplikasi/HP.
  *
  * Yang dicatat hanya waktu, arah (terkirim/diterima/ditolak), nama
- * perintah (WAKE/SHUTDOWN/STATUS), dan kode hasil. TIDAK PERNAH ada
+ * perintah (WAKE/SHUTDOWN/STATUS), kode hasil, dan sejak v2.10 nama
+ * + segmen jaringan HP Rumah saat perintah datang (bukan rahasia).
+ * TIDAK PERNAH ada
  * data rahasia di catatan: tanpa topik, kunci rahasia, kode
  * pasangan/pengaturan, kata sandi, nonce, atau isi pesan mentah.
  * Perintah tak dikenal dari pengirim asing dicatat sebagai UNKNOWN,
@@ -32,6 +34,10 @@ public class ActivityLog {
         public String direction;
         public String command;
         public String result;
+        // v2.10: jaringan HP Rumah saat perintah datang (boleh null).
+        public String netSsid;
+        public String netSegment;
+        public String rejoinedSsid;
     }
 
     private static SharedPreferences sp(Context ctx) {
@@ -41,12 +47,22 @@ public class ActivityLog {
     /** Catat satu aktivitas; catatan tertua dibuang melewati 100. */
     public static void add(Context ctx, String direction,
                            String command, String result) {
+        add(ctx, direction, command, result, null, null, null);
+    }
+
+    /** Catat aktivitas beserta jaringan HP Rumah saat itu (v2.10). */
+    public static void add(Context ctx, String direction,
+                           String command, String result,
+                           String netSsid, String netSegment,
+                           String rejoinedSsid) {
         synchronized (LOCK) {
             SharedPreferences sp = sp(ctx);
             String stored = sp.getString("entries", "");
             String line = System.currentTimeMillis() + "|"
                     + clean(direction) + "|" + cleanCommand(command)
-                    + "|" + clean(result);
+                    + "|" + clean(result)
+                    + "|" + cleanNet(netSsid) + "|" + cleanNet(netSegment)
+                    + "|" + cleanNet(rejoinedSsid);
             String all = stored.isEmpty() ? line : stored + "\n" + line;
             String[] lines = all.split("\n");
             if (lines.length > MAX_ENTRIES) {
@@ -105,7 +121,8 @@ public class ActivityLog {
         String[] lines = stored.split("\n");
         for (int i = lines.length - 1; i >= 0; i--) {
             String[] p = lines[i].split("\\|", -1);
-            if (p.length != 4) continue;
+            // Format lama 4 kolom tetap terbaca; v2.10 menambah 3 kolom.
+            if (p.length != 4 && p.length != 7) continue;
             Entry e = new Entry();
             try {
                 e.timeMs = Long.parseLong(p[0]);
@@ -115,6 +132,11 @@ public class ActivityLog {
             e.direction = p[1];
             e.command = p[2];
             e.result = p[3];
+            if (p.length == 7) {
+                e.netSsid = emptyToNull(p[4]);
+                e.netSegment = emptyToNull(p[5]);
+                e.rejoinedSsid = emptyToNull(p[6]);
+            }
             out.add(e);
         }
         return out;
@@ -134,6 +156,19 @@ public class ActivityLog {
             return command;
         }
         return "UNKNOWN";
+    }
+
+    /** Nama/segmen jaringan: tanpa pemisah kolom/baris, dibatasi panjang. */
+    private static String cleanNet(String v) {
+        if (v == null) return "";
+        String c = v.replace('|', ' ').replace('\n', ' ')
+                .replace('\r', ' ').trim();
+        if ("<unknown ssid>".equals(c)) return "";
+        return c.length() > 64 ? c.substring(0, 64) : c;
+    }
+
+    private static String emptyToNull(String v) {
+        return v == null || v.trim().isEmpty() ? null : v.trim();
     }
 
     /** Kode internal saja (huruf besar + garis bawah). */

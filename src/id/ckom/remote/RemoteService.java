@@ -254,35 +254,81 @@ public class RemoteService extends Service {
     private void executeCommand(Prefs prefs, String command, String nonce) {
         Strings s = Strings.of(this);
         String reply;
-        if ("WAKE".equals(command)) {
-            log(s.logCmdWake);
-            try {
-                Actions.wakeOnLan(this, prefs.mac(), prefs.broadcast());
-                reply = "WAKE_SENT";
-                log(s.logWakeSent(prefs.mac()));
-            } catch (Exception e) {
-                reply = "WAKE_FAIL " + shortMsg(e);
-                log(s.logWakeFail(shortMsg(e)));
-            }
-        } else if ("SHUTDOWN".equals(command)) {
-            log(s.logCmdShutdown);
-            try {
-                Actions.sshShutdown(this, prefs.serverIp(), prefs.sshUser());
-                reply = "SHUTDOWN_SENT";
-                log(s.logShutdownSent);
-            } catch (Exception e) {
-                reply = "SHUTDOWN_FAIL " + shortMsg(e);
-                log(s.logShutdownFail(shortMsg(e)));
-            }
-        } else { // STATUS
-            boolean on = Actions.serverOnline(prefs.serverIp());
-            reply = on ? "STATUS_ON" : "STATUS_OFF";
-            log(on ? s.logStatusOn : s.logStatusOff);
+        // v2.8: HP Rumah bisa terdampar di segmen jaringan lain.
+        // Pastikan jalur ke segmen server dulu (menyambung kembali ke
+        // WiFi server bila perlu); bila tidak bisa, balas berkode
+        // khusus *_FAIL_WRONG_NETWORK agar HP Saya tahu sebabnya.
+        // v2.10: potret jaringan HP Rumah saat perintah datang,
+        // untuk keterangan di Riwayat Aktivitas kedua HP.
+        NetworkGuard.Snapshot snap =
+                NetworkGuard.snapshot(this, prefs.serverIp());
+        String rejoinedSsid = null;
+        NetworkGuard.Handle guard = null;
+        try {
+            guard = NetworkGuard.acquire(this, prefs);
+        } catch (NetworkGuard.WrongNetworkException e) {
+            log(s.logWrongNetwork);
+            reply = command + "_FAIL_WRONG_NETWORK";
+            sendReply(prefs, command, nonce, reply, snap, null);
+            return;
         }
+        try {
+            android.net.Network net = guard == null ? null : guard.network;
+            if (net != null) {
+                log(s.logRejoinedWifi);
+                rejoinedSsid = prefs.wifiSsid();
+            }
+            if ("WAKE".equals(command)) {
+                log(s.logCmdWake);
+                try {
+                    Actions.wakeOnLan(this, prefs.mac(), prefs.broadcast(), net);
+                    reply = "WAKE_SENT";
+                    log(s.logWakeSent(prefs.mac()));
+                } catch (Exception e) {
+                    reply = "WAKE_FAIL " + shortMsg(e);
+                    log(s.logWakeFail(shortMsg(e)));
+                }
+            } else if ("SHUTDOWN".equals(command)) {
+                log(s.logCmdShutdown);
+                try {
+                    Actions.sshShutdown(this, prefs.serverIp(),
+                            prefs.sshUser(), net);
+                    reply = "SHUTDOWN_SENT";
+                    log(s.logShutdownSent);
+                } catch (Exception e) {
+                    reply = "SHUTDOWN_FAIL " + shortMsg(e);
+                    log(s.logShutdownFail(shortMsg(e)));
+                }
+            } else { // STATUS
+                boolean on = Actions.serverOnline(prefs.serverIp(), net);
+                reply = on ? "STATUS_ON" : "STATUS_OFF";
+                log(on ? s.logStatusOn : s.logStatusOff);
+            }
+        } finally {
+            if (guard != null) guard.close();
+        }
+        sendReply(prefs, command, nonce, reply, snap, rejoinedSsid);
+    }
+
+    /** Kirim balasan bertanda tangan + catat Riwayat Aktivitas. */
+    private void sendReply(Prefs prefs, String command, String nonce,
+                           String reply, NetworkGuard.Snapshot snap,
+                           String rejoinedSsid) {
+        Strings s = Strings.of(this);
         boolean replySent = true;
         try {
             Ntfy.post(prefs.topic(),
                     Crypto.signReply(prefs.pass(), nonce, reply).message);
+            // v2.10: info jaringan sebagai balasan kedua dengan nonce
+            // sama, sesudah balasan pokok. Balasan pokok tidak
+            // berubah, jadi HP Saya versi lama tetap membacanya
+            // persis seperti sebelumnya. Gagalnya pesan kedua ini
+            // tidak menggagalkan balasan pokok.
+            try {
+                Ntfy.post(prefs.topic(), Crypto.signReply(prefs.pass(),
+                        nonce, NetworkGuard.encodeNetInfo(
+                                snap, rejoinedSsid)).message);
+            } catch (Exception ignored) {}
         } catch (Exception e) {
             replySent = false;
             log(s.logReplyFail(shortMsg(e)));
@@ -294,7 +340,9 @@ public class RemoteService extends Service {
         int sp = result.indexOf(' ');
         if (sp > 0) result = result.substring(0, sp);
         if (!replySent) result = result + "_REPLY_FAIL";
-        ActivityLog.add(this, ActivityLog.RECEIVED, command, result);
+        ActivityLog.add(this, ActivityLog.RECEIVED, command, result,
+                snap == null ? null : snap.ssid,
+                snap == null ? null : snap.segment, rejoinedSsid);
     }
 
     private static String shortMsg(Exception e) {

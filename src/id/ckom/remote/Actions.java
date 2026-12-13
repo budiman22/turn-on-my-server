@@ -1,6 +1,7 @@
 package id.ckom.remote;
 
 import android.content.Context;
+import android.net.Network;
 import android.util.Base64;
 
 import com.jcraft.jsch.ChannelExec;
@@ -9,6 +10,7 @@ import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.KeyPair;
 import com.jcraft.jsch.Session;
+import com.jcraft.jsch.SocketFactory;
 import com.jcraft.jsch.UIKeyboardInteractive;
 import com.jcraft.jsch.UserInfo;
 
@@ -46,8 +48,18 @@ public class Actions {
         return new File(ctx.getFilesDir(), "id_rsa_ckom.pub");
     }
 
-    /** Kirim magic packet 3 kali ke alamat broadcast dan 255.255.255.255, port 9. */
-    public static void wakeOnLan(Context ctx, String mac, String broadcast) throws Exception {
+    public static void wakeOnLan(Context ctx, String mac, String broadcast)
+            throws Exception {
+        wakeOnLan(ctx, mac, broadcast, null);
+    }
+
+    /**
+     * Kirim magic packet 3 kali ke alamat broadcast dan 255.255.255.255,
+     * port 9. Bila network diisi (v2.8, HP Rumah baru menyambung kembali
+     * ke WiFi server), soket diikat ke jaringan itu saja.
+     */
+    public static void wakeOnLan(Context ctx, String mac, String broadcast,
+                                 Network network) throws Exception {
         byte[] macBytes = parseMac(ctx, mac);
         byte[] packet = new byte[6 + 16 * 6];
         for (int i = 0; i < 6; i++) packet[i] = (byte) 0xFF;
@@ -56,6 +68,7 @@ public class Actions {
         }
         DatagramSocket socket = new DatagramSocket();
         try {
+            if (network != null) network.bindSocket(socket);
             socket.setBroadcast(true);
             InetAddress[] targets = new InetAddress[] {
                 InetAddress.getByName(broadcast),
@@ -86,8 +99,14 @@ public class Actions {
 
     /** true bila port SSH server bisa dihubungi dalam 2 detik. */
     public static boolean serverOnline(String ip) {
+        return serverOnline(ip, null);
+    }
+
+    /** Seperti serverOnline, soket diikat ke jaringan server bila diisi. */
+    public static boolean serverOnline(String ip, Network network) {
         Socket s = new Socket();
         try {
+            if (network != null) network.bindSocket(s);
             s.connect(new InetSocketAddress(ip, 22), 2000);
             return true;
         } catch (Exception e) {
@@ -105,7 +124,14 @@ public class Actions {
      * Host key server di-pin (TOFU): sidik jari disimpan pada koneksi
      * pertama, koneksi berikutnya ditolak bila sidik jarinya berubah.
      */
-    public static void sshShutdown(Context ctx, String ip, String user) throws Exception {
+    public static void sshShutdown(Context ctx, String ip, String user)
+            throws Exception {
+        sshShutdown(ctx, ip, user, null);
+    }
+
+    /** Seperti sshShutdown, soket SSH diikat ke jaringan server bila diisi. */
+    public static void sshShutdown(Context ctx, String ip, String user,
+                                   final Network network) throws Exception {
         Strings s = Strings.of(ctx);
         File key = privateKeyFile(ctx);
         if (!key.exists()) {
@@ -117,6 +143,7 @@ public class Actions {
         jsch.addIdentity(key.getAbsolutePath());
         jsch.setHostKeyRepository(pinnedHostKeyRepository(prefs, hostKeyChanged));
         Session session = jsch.getSession(user, ip, 22);
+        if (network != null) session.setSocketFactory(boundSocketFactory(network));
         session.setConfig("StrictHostKeyChecking", "yes");
         session.setTimeout(10000);
         try {
@@ -145,6 +172,27 @@ public class Actions {
         } finally {
             session.disconnect();
         }
+    }
+
+    /** Pabrik soket JSch yang mengikat soket ke satu jaringan (v2.8). */
+    private static SocketFactory boundSocketFactory(final Network network) {
+        return new SocketFactory() {
+            @Override public Socket createSocket(String host, int port)
+                    throws java.io.IOException {
+                Socket s = new Socket();
+                network.bindSocket(s);
+                s.connect(new InetSocketAddress(host, port), 10000);
+                return s;
+            }
+            @Override public InputStream getInputStream(Socket socket)
+                    throws java.io.IOException {
+                return socket.getInputStream();
+            }
+            @Override public OutputStream getOutputStream(Socket socket)
+                    throws java.io.IOException {
+                return socket.getOutputStream();
+            }
+        };
     }
 
     /**

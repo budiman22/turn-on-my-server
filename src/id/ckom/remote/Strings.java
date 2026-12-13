@@ -28,6 +28,30 @@ public class Strings {
     public final String labelBroadcast;
     public final String labelServerIp;
     public final String labelSshUser;
+    // v2.8: WiFi server HP Rumah + jaringan salah
+    public final String labelWifiSection;
+    public final String wifiExplain;
+    public final String labelWifiSsid;
+    public final String labelWifiPass;
+    // v2.9: isi SSID otomatis + uji sambungan
+    public final String btnUseCurrentWifi;
+    public final String wifiCurrentHint;
+    public final String wifiPermissionExplain;
+    public final String wifiSsidUnreadable;
+    public final String btnTestWifi;
+    public final String wifiTesting;
+    public final String wifiTestOk;
+    public final String wifiTestFail;
+    public final String wifiTestNeedSsid;
+    // v2.11: daftarkan WiFi server sebagai jaringan saran sistem
+    public final String btnRegisterWifi;
+    public final String wifiRegisterHint;
+    public final String wifiRegisterOk;
+    public final String wifiRegisterDuplicate;
+    public final String wifiRegisterFail;
+    public final String wrongNetworkText;
+    public final String logWrongNetwork;
+    public final String logRejoinedWifi;
     public final String labelPairing;
     public final String pairingHint;
     public final String btnCopyPairing;
@@ -255,6 +279,10 @@ public class Strings {
     public final String clearHistoryTitle;
     public final String clearHistoryMsg;
     public final String historyCleared;
+    // v2.10: keterangan jaringan HP Rumah di Riwayat Aktivitas
+    public final String histNetUnknown;
+    public final String histNetUnreadable;
+    public final String histNetNameUnreadable;
 
     private Strings(boolean en) {
         this.en = en;
@@ -280,6 +308,27 @@ public class Strings {
             labelBroadcast = "Broadcast IP";
             labelServerIp = "Server IP";
             labelSshUser = "SSH user";
+            labelWifiSection = "Server Wi-Fi (Home Phone)";
+            wifiExplain = "If this phone drifts onto another network, the app rejoins this Wi-Fi by itself when a command arrives. Set it up once below. It is stored only on this phone and never shared in the setup code. Leave empty to keep the old behavior.";
+            labelWifiSsid = "Server Wi-Fi name (SSID)";
+            labelWifiPass = "Server Wi-Fi password";
+            btnUseCurrentWifi = "Use Current Network";
+            wifiCurrentHint = "Connect this phone to the server Wi-Fi first, then tap the button above \u2014 the name fills in by itself, nothing to type. The password still needs typing once: Android does not let apps read saved Wi-Fi passwords.";
+            wifiPermissionExplain = "Android needs this permission just to read the name of the Wi-Fi this phone is connected to. It is not used for location tracking.";
+            wifiSsidUnreadable = "The current Wi-Fi name could not be read. Connect this phone to the server Wi-Fi, allow the permission if asked, and make sure Location is on (older Android), then try again \u2014 or type the name manually below.";
+            btnTestWifi = "Test Connection";
+            wifiTesting = "Testing\u2026 Android may ask for approval once.";
+            wifiTestOk = "Connection works \u2014 the Wi-Fi name and password are correct. Tap Save Settings.";
+            wifiTestFail = "Could not join that Wi-Fi. Check the name and password, and that this phone is within range of the server Wi-Fi, then test again.";
+            wifiTestNeedSsid = "Fill in the server Wi-Fi name first \u2014 tap Use Current Network while connected to it.";
+            btnRegisterWifi = "Register Server Network";
+            wifiRegisterHint = "Register this Wi-Fi with Android once, so the phone rejoins it by itself with no approval dialog when nobody is home. Android may show a notification to approve \u2014 approve it once. The system decides when to switch, so this works together with the automatic rejoin when a command arrives.";
+            wifiRegisterOk = "Server network registered. If Android shows an approval notification, approve it once \u2014 after that this phone rejoins the server Wi-Fi by itself.";
+            wifiRegisterDuplicate = "This server network is already registered with Android. If an approval notification is waiting, approve it once.";
+            wifiRegisterFail = "Could not register the server network with Android. Check the Wi-Fi name and password, then try again.";
+            wrongNetworkText = "Failed \u2014 the Home Phone is on the wrong network and could not rejoin the server Wi-Fi. Check that the server Wi-Fi name and password are filled in on the Home Phone.";
+            logWrongNetwork = "Home phone is on another network segment and could not rejoin the server Wi-Fi";
+            logRejoinedWifi = "Rejoined the server Wi-Fi to run the command";
             labelPairing = "Complete setup code";
             pairingHint = "Copy this code to the other phone, or paste a code from the other phone below. One paste fills in everything.";
             btnCopyPairing = "Copy Complete Setup Code";
@@ -585,6 +634,9 @@ public class Strings {
             clearHistoryTitle = "Clear history?";
             clearHistoryMsg = "All activity records on this phone will be deleted. Settings, pairing, and the SSH key are not affected.";
             historyCleared = "History cleared.";
+            histNetUnknown = "Home Phone network: not known yet \u2014 it appears here after the first command reply.";
+            histNetUnreadable = "Home Phone network: could not be read (not on Wi-Fi, or permission not granted yet).";
+            histNetNameUnreadable = "Wi-Fi name unreadable";
         } else {
             homePhoneSuffix = "HP Rumah";
             modePickerInfo = "Pilih peran HP ini. Bisa diganti kapan saja.\n\n"
@@ -607,6 +659,27 @@ public class Strings {
             labelBroadcast = "Broadcast IP";
             labelServerIp = "IP server";
             labelSshUser = "User SSH";
+            labelWifiSection = "WiFi Server (HP Rumah)";
+            wifiExplain = "Bila HP ini pindah ke jaringan lain, aplikasi menyambung kembali ke WiFi ini sendiri saat perintah datang. Atur sekali saja di bawah ini. Tersimpan hanya di HP ini dan tidak ikut kode pengaturan. Kosongkan untuk perilaku lama.";
+            labelWifiSsid = "Nama WiFi server (SSID)";
+            labelWifiPass = "Kata sandi WiFi server";
+            btnUseCurrentWifi = "Pakai Jaringan Saat Ini";
+            wifiCurrentHint = "Sambungkan HP ini ke WiFi server dulu, lalu ketuk tombol di atas \u2014 namanya terisi sendiri, tidak perlu mengetik. Kata sandinya tetap diketik sekali: Android tidak mengizinkan aplikasi membaca kata sandi WiFi tersimpan.";
+            wifiPermissionExplain = "Android membutuhkan izin ini hanya untuk membaca nama WiFi yang sedang tersambung ke HP ini. Tidak dipakai melacak lokasi.";
+            wifiSsidUnreadable = "Nama WiFi saat ini tidak terbaca. Sambungkan HP ini ke WiFi server, beri izin bila diminta, dan pastikan Lokasi menyala (Android lama), lalu coba lagi \u2014 atau ketik namanya manual di bawah.";
+            btnTestWifi = "Uji Sambungan";
+            wifiTesting = "Menguji\u2026 Android mungkin meminta persetujuan sekali.";
+            wifiTestOk = "Sambungan berhasil \u2014 nama dan kata sandi WiFi benar. Ketuk Simpan Pengaturan.";
+            wifiTestFail = "Tidak bisa menyambung ke WiFi itu. Periksa nama dan kata sandinya, dan pastikan HP ini dalam jangkauan WiFi server, lalu uji lagi.";
+            wifiTestNeedSsid = "Isi nama WiFi server dulu \u2014 ketuk Pakai Jaringan Saat Ini selagi tersambung ke WiFi itu.";
+            btnRegisterWifi = "Daftarkan Jaringan Server";
+            wifiRegisterHint = "Daftarkan WiFi ini ke Android sekali saja, supaya HP menyambung kembali sendiri tanpa dialog persetujuan saat rumah kosong. Android mungkin menampilkan notifikasi persetujuan \u2014 setujui sekali. Sistem yang memutuskan kapan pindah, jadi cara ini berjalan bersama penyambungan kembali otomatis saat perintah datang.";
+            wifiRegisterOk = "Jaringan server terdaftar. Bila Android menampilkan notifikasi persetujuan, setujui sekali \u2014 sesudah itu HP ini menyambung kembali ke WiFi server sendiri.";
+            wifiRegisterDuplicate = "Jaringan server ini sudah terdaftar di Android. Bila ada notifikasi persetujuan yang menunggu, setujui sekali.";
+            wifiRegisterFail = "Tidak bisa mendaftarkan jaringan server ke Android. Periksa nama dan kata sandi WiFi, lalu coba lagi.";
+            wrongNetworkText = "Gagal \u2014 HP Rumah berada di jaringan yang salah dan tidak bisa menyambung kembali ke WiFi server. Periksa nama dan kata sandi WiFi server sudah diisi di HP Rumah.";
+            logWrongNetwork = "HP rumah berada di segmen jaringan lain dan tidak bisa menyambung kembali ke WiFi server";
+            logRejoinedWifi = "Menyambung kembali ke WiFi server untuk menjalankan perintah";
             labelPairing = "Kode pengaturan lengkap";
             pairingHint = "Salin kode ini ke HP satunya, atau tempel kode dari HP satunya di bawah. Sekali tempel, semua pengaturan terisi.";
             btnCopyPairing = "Salin Kode Pengaturan Lengkap";
@@ -914,6 +987,9 @@ public class Strings {
             clearHistoryTitle = "Hapus riwayat?";
             clearHistoryMsg = "Semua catatan aktivitas di HP ini akan dihapus. Pengaturan, pasangan, dan kunci SSH tidak terpengaruh.";
             historyCleared = "Riwayat dihapus.";
+            histNetUnknown = "Jaringan HP Rumah: belum diketahui \u2014 muncul di sini setelah balasan perintah pertama.";
+            histNetUnreadable = "Jaringan HP Rumah: tidak terbaca (tidak tersambung WiFi, atau izin belum diberikan).";
+            histNetNameUnreadable = "nama WiFi tidak terbaca";
         }
     }
 
@@ -922,6 +998,13 @@ public class Strings {
     }
 
     /** Teks petunjuk samar di kolom kosong, jelas hanya contoh. */
+    public String wifiSsidFilled(String ssid) {
+        return en ? "Server Wi-Fi name filled in: " + ssid
+                + ". Now type its password once and tap Test Connection."
+                : "Nama WiFi server terisi: " + ssid
+                + ". Sekarang ketik kata sandinya sekali lalu ketuk Uji Sambungan.";
+    }
+
     public String exampleHint(String example) {
         return en ? "Example: " + example : "Contoh: " + example;
     }
@@ -1086,6 +1169,9 @@ public class Strings {
                       : "Paket bangun terkirim, server belum terkonfirmasi NYALA";
         } else if ("WAKE_SENT".equals(base)) {
             text = en ? "Wake packet sent" : "Paket bangun terkirim";
+        } else if (base.endsWith("_FAIL_WRONG_NETWORK")) {
+            text = en ? "Failed \u2014 Home Phone on the wrong network"
+                      : "Gagal \u2014 HP Rumah di jaringan yang salah";
         } else if ("WAKE_FAIL".equals(base)) {
             text = en ? "Failed to send the wake packet"
                       : "Gagal mengirim paket bangun";
@@ -1119,5 +1205,57 @@ public class Strings {
                        : ", tetapi balasan gagal dikirim";
         }
         return text;
+    }
+
+    /**
+     * Keterangan jaringan HP Rumah di pojok atas Riwayat (v2.10),
+     * mis. "Jaringan HP Rumah: C Komputer \u00b7 192.168.101.x \u2014
+     * satu segmen dengan server". lastKnown=true di HP Saya (dari
+     * balasan terakhir), false di HP Rumah (jaringan HP ini sendiri).
+     */
+    public String histNetHeader(String ssid, String segment,
+                                Boolean sameSegment, boolean lastKnown) {
+        String name = ssid != null && !ssid.trim().isEmpty()
+                ? ssid.trim() : histNetNameUnreadable;
+        StringBuilder sb = new StringBuilder(en
+                ? "Home Phone network" : "Jaringan HP Rumah");
+        if (lastKnown) {
+            sb.append(en ? " (last known)" : " (terakhir diketahui)");
+        }
+        sb.append(": ").append(name);
+        if (segment != null && !segment.trim().isEmpty()) {
+            sb.append(" \u00b7 ").append(segment.trim());
+        }
+        if (sameSegment != null) {
+            sb.append(" \u2014 ").append(sameSegment
+                    ? (en ? "same segment as the server"
+                          : "satu segmen dengan server")
+                    : (en ? "different segment from the server"
+                          : "beda segmen dari server"));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Baris kecil di bawah hasil perintah (v2.10): jaringan HP Rumah
+     * saat perintah datang + penyambungan kembali bila terjadi.
+     * Null bila tidak ada info jaringan sama sekali.
+     */
+    public String histNetDetail(String ssid, String segment,
+                                String rejoinedSsid) {
+        boolean hasSsid = ssid != null && !ssid.trim().isEmpty();
+        boolean hasSeg = segment != null && !segment.trim().isEmpty();
+        boolean hasRejoin = rejoinedSsid != null
+                && !rejoinedSsid.trim().isEmpty();
+        if (!hasSsid && !hasSeg && !hasRejoin) return null;
+        StringBuilder sb = new StringBuilder(en
+                ? "Home Phone was on " : "HP Rumah di jaringan ");
+        sb.append(hasSsid ? ssid.trim() : histNetNameUnreadable);
+        if (hasSeg) sb.append(" (").append(segment.trim()).append(")");
+        if (hasRejoin) {
+            sb.append(en ? ", rejoined " : ", menyambung kembali ke ")
+              .append(rejoinedSsid.trim());
+        }
+        return sb.toString();
     }
 }

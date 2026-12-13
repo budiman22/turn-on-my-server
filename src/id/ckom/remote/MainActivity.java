@@ -70,6 +70,11 @@ import java.util.Locale;
  * v2.7: pewarnaan hasil riwayat mengikuti keadaan akhir server —
  * NYALA hijau, MATI merah, gagal/ditolak/tidak ada balasan oranye,
  * belum terkonfirmasi abu.
+ * v2.8: HP Rumah pulang sendiri ke WiFi server bila pindah segmen.
+ * v2.9: tombol Pakai Jaringan Saat Ini (SSID terisi otomatis) +
+ * Uji Sambungan di pengaturan WiFi server HP Rumah.
+ * v2.10: keterangan jaringan HP Rumah di pojok atas Riwayat
+ * Aktivitas + baris jaringan per perintah di kedua HP.
  */
 public class MainActivity extends Activity {
     // Warna tema gelap gaya Wake On Lan
@@ -104,6 +109,11 @@ public class MainActivity extends Activity {
     private TextView pubKeyView;
     private Button serviceButton;
     private volatile boolean sending = false;
+    private EditText pendingWifiSsid; // kolom SSID menunggu izin baca nama WiFi (v2.9)
+    // Info jaringan HP Rumah dari balasan terakhir (v2.10):
+    // {ssid, segment, rejoinedSsid, sameFlag}, null bila belum ada.
+    private volatile String[] lastReplyNet;
+    private static final int REQ_WIFI_SSID = 42;
 
     // Komponen kartu perangkat + tombol power mode HP Saya
     private TextView deviceNameView;
@@ -194,6 +204,11 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (logView != null) logView.setText(log);
+                            // v2.10: perintah baru masuk -> segarkan
+                            // keterangan jaringan + riwayat bila terbuka.
+                            if (inHistory) {
+                                setContentView(buildHistoryUi());
+                            }
                         }
                     });
                 }
@@ -203,6 +218,7 @@ public class MainActivity extends Activity {
             }
             refreshServiceButton();
         }
+        if (inHistory) setContentView(buildHistoryUi());
         refreshKeyInstallBlock();
         refreshBatteryBlock();
         if (inWizard) refreshWizardServiceStatus();
@@ -233,6 +249,120 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+    }
+
+    // ---------- WiFi server otomatis (v2.9) ----------
+
+    /**
+     * Izin runtime untuk membaca nama WiFi yang sedang tersambung:
+     * Android 13+ NEARBY_WIFI_DEVICES, di bawahnya ACCESS_FINE_LOCATION.
+     * Hanya untuk membaca nama jaringan, bukan melacak lokasi.
+     */
+    private String wifiSsidPermission() {
+        return Build.VERSION.SDK_INT >= 33
+                ? android.Manifest.permission.NEARBY_WIFI_DEVICES
+                : android.Manifest.permission.ACCESS_FINE_LOCATION;
+    }
+
+    /** Tombol Pakai Jaringan Saat Ini: isi kolom SSID otomatis. */
+    private void useCurrentWifi(EditText ssidField) {
+        String perm = wifiSsidPermission();
+        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+            pendingWifiSsid = ssidField;
+            toast(s.wifiPermissionExplain);
+            requestPermissions(new String[]{perm}, REQ_WIFI_SSID);
+            return;
+        }
+        fillCurrentSsid(ssidField);
+    }
+
+    private void fillCurrentSsid(EditText ssidField) {
+        String ssid = NetworkGuard.currentSsid(this);
+        if (ssid == null) {
+            toast(s.wifiSsidUnreadable);
+            return;
+        }
+        ssidField.setText(ssid);
+        toast(s.wifiSsidFilled(ssid));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions,
+                grantResults);
+        if (requestCode != REQ_WIFI_SSID) return;
+        EditText field = pendingWifiSsid;
+        pendingWifiSsid = null;
+        if (field == null) return;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            fillCurrentSsid(field);
+        } else {
+            toast(s.wifiSsidUnreadable);
+        }
+    }
+
+    /**
+     * Tombol Uji Sambungan: coba sambungkan aplikasi ini ke WiFi
+     * server yang sedang diisi (nama + kata sandi di kolom, belum
+     * perlu disimpan), laporkan berhasil/gagal dengan jelas.
+     */
+    private void testWifiJoin(final EditText ssidField,
+            final EditText passField, final Button button) {
+        final String ssid = ssidField.getText().toString().trim();
+        if (ssid.isEmpty()) {
+            toast(s.wifiTestNeedSsid);
+            return;
+        }
+        final String pass = passField.getText().toString();
+        button.setEnabled(false);
+        button.setText(s.wifiTesting);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                boolean ok;
+                try {
+                    NetworkGuard.testJoin(MainActivity.this, ssid, pass);
+                    ok = true;
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean result = ok;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        button.setEnabled(true);
+                        button.setText(s.btnTestWifi);
+                        toast(result ? s.wifiTestOk : s.wifiTestFail);
+                    }
+                });
+            }
+        }, "turn-on-my-server-wifi-test").start();
+    }
+
+    /**
+     * Tombol Daftarkan Jaringan Server (v2.11): daftarkan WiFi
+     * server sebagai jaringan saran sistem, persetujuan cukup
+     * sekali, Android sendiri yang menyambungkan HP kembali
+     * tanpa dialog tiap perintah.
+     */
+    private void registerWifiSuggestion(EditText ssidField,
+            EditText passField) {
+        String ssid = ssidField.getText().toString().trim();
+        if (ssid.isEmpty()) {
+            toast(s.wifiTestNeedSsid);
+            return;
+        }
+        int status = NetworkGuard.registerSuggestion(this, ssid,
+                passField.getText().toString());
+        if (status == android.net.wifi.WifiManager
+                .STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
+            toast(s.wifiRegisterOk);
+        } else if (status == android.net.wifi.WifiManager
+                .STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE) {
+            toast(s.wifiRegisterDuplicate);
+        } else {
+            toast(s.wifiRegisterFail);
         }
     }
 
@@ -556,6 +686,7 @@ public class MainActivity extends Activity {
         rowLp.setMargins(0, 0, 0, dp(6));
         row.setLayoutParams(rowLp);
         root.addView(row);
+        root.addView(historyNetHeader());
 
         TextView hint = new TextView(this);
         hint.setTextColor(TEKS_REDUP);
@@ -606,6 +737,74 @@ public class MainActivity extends Activity {
         return scroll(root);
     }
 
+    /**
+     * Keterangan jaringan HP Rumah di pojok atas Riwayat (v2.10):
+     * nama SSID + segmen, titik hijau bila satu segmen dengan server,
+     * oranye bila beda segmen, abu bila belum diketahui/tidak terbaca.
+     * Di HP Rumah jaringan HP ini sendiri (langsung); di HP Saya
+     * jaringan HP Rumah terakhir yang diketahui dari balasan perintah.
+     * Dibangun ulang tiap halaman dibuka dan setelah perintah selesai.
+     */
+    private View historyNetHeader() {
+        String ssid;
+        String segment;
+        Boolean same;
+        boolean lastKnown;
+        String text;
+        if (Prefs.MODE_RUMAH.equals(prefs.mode())) {
+            NetworkGuard.Snapshot snap =
+                    NetworkGuard.snapshot(this, prefs.serverIp());
+            ssid = snap.ssid;
+            segment = snap.segment;
+            same = snap.sameSegment;
+            lastKnown = false;
+            text = ssid == null && segment == null
+                    ? s.histNetUnreadable
+                    : s.histNetHeader(ssid, segment, same, lastKnown);
+        } else {
+            ssid = prefs.lastHomeNetSsid();
+            segment = prefs.lastHomeNetSegment();
+            String flag = prefs.lastHomeNetSame();
+            same = "1".equals(flag) ? Boolean.TRUE
+                    : "0".equals(flag) ? Boolean.FALSE : null;
+            lastKnown = true;
+            boolean known = (ssid != null && !ssid.trim().isEmpty())
+                    || (segment != null && !segment.trim().isEmpty());
+            text = known
+                    ? s.histNetHeader(ssid, segment, same, lastKnown)
+                    : s.histNetUnknown;
+        }
+        int color = same == null ? ABU_TERANG
+                : same ? HIJAU_TERANG : ORANYE_TERANG;
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        card.setBackground(roundedBg(KARTU, 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(2), 0, dp(10));
+        card.setLayoutParams(lp);
+
+        View dot = new View(this);
+        dot.setBackground(roundedBg(color, 6));
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(
+                dp(12), dp(12));
+        dotLp.setMargins(0, 0, dp(10), 0);
+        dot.setLayoutParams(dotLp);
+        card.addView(dot);
+
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(13);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextColor(color);
+        card.addView(label);
+        return card;
+    }
+
     /** Satu baris riwayat: waktu, perintah, hasil berwarna. */
     private View historyRow(ActivityLog.Entry e, SimpleDateFormat fmt) {
         LinearLayout card = new LinearLayout(this);
@@ -639,6 +838,18 @@ public class MainActivity extends Activity {
         result.setTextColor(historyResultColor(e.result));
         result.setPadding(0, dp(2), 0, 0);
         card.addView(result);
+
+        // v2.10: jaringan HP Rumah saat perintah datang.
+        String netDetail = s.histNetDetail(
+                e.netSsid, e.netSegment, e.rejoinedSsid);
+        if (netDetail != null) {
+            TextView net = new TextView(this);
+            net.setText(netDetail);
+            net.setTextSize(13);
+            net.setTextColor(TEKS_REDUP);
+            net.setPadding(0, dp(2), 0, 0);
+            card.addView(net);
+        }
         return card;
     }
 
@@ -1287,6 +1498,55 @@ public class MainActivity extends Activity {
         box.addView(smallText(s.manualServerLabel));
         box.addView(serverFieldsBox);
 
+        // v2.8: WiFi server HP Rumah. Bila HP ini pindah ke jaringan
+        // lain, aplikasi menyambung kembali ke WiFi ini sendiri saat
+        // perintah datang. Hanya di HP Rumah; tersimpan di HP ini saja.
+        final EditText wifiSsid;
+        final EditText wifiPass;
+        if (homeMode) {
+            box.addView(divider());
+            box.addView(label(s.labelWifiSection));
+            box.addView(smallText(s.wifiExplain));
+            // v2.9: jalan utama otomatis — satu ketukan mengisi nama
+            // WiFi yang sedang tersambung; kolom manual di bawahnya
+            // tetap ada sebagai cadangan.
+            final EditText ssidField = field(box, s.labelWifiSsid,
+                    prefs.wifiSsid(), s.exampleHint("NamaWiFiRumah"));
+            wifiSsid = ssidField;
+            Button useCurrent = colorButton(s.btnUseCurrentWifi, HIJAU);
+            useCurrent.setTextSize(17);
+            useCurrent.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    useCurrentWifi(ssidField);
+                }
+            });
+            box.addView(useCurrent);
+            box.addView(smallText(s.wifiCurrentHint));
+            final EditText passField = passwordField(box, s.labelWifiPass,
+                    prefs.wifiPass());
+            wifiPass = passField;
+            final Button testWifi = normalButton(s.btnTestWifi);
+            testWifi.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    testWifiJoin(ssidField, passField, testWifi);
+                }
+            });
+            box.addView(testWifi);
+            // v2.11: daftarkan sebagai jaringan saran sistem agar
+            // persetujuan cukup sekali, tanpa dialog tiap perintah.
+            final Button registerWifi = normalButton(s.btnRegisterWifi);
+            registerWifi.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    registerWifiSuggestion(ssidField, passField);
+                }
+            });
+            box.addView(registerWifi);
+            box.addView(smallText(s.wifiRegisterHint));
+        } else {
+            wifiSsid = null;
+            wifiPass = null;
+        }
+
         // Pin host key SSH (TOFU) + reset: tetap terlihat, mudah ditemukan.
         box.addView(label(s.labelHostKeyPin));
         final TextView pinView = new TextView(this);
@@ -1346,6 +1606,19 @@ public class MainActivity extends Activity {
                         topic.getText().toString(), pass.getText().toString(),
                         mac.getText().toString(), broadcast.getText().toString(),
                         serverIp.getText().toString(), sshUser.getText().toString());
+                if (wifiSsid != null) {
+                    prefs.saveWifi(wifiSsid.getText().toString(),
+                            wifiPass.getText().toString());
+                    // v2.11: sekalian daftarkan jaringan saran sistem
+                    // (diam bila kosong/duplikat; tombol khusus di
+                    // atas melaporkan hasilnya dengan jelas).
+                    if (!wifiSsid.getText().toString().trim().isEmpty()) {
+                        NetworkGuard.registerSuggestion(
+                                MainActivity.this,
+                                wifiSsid.getText().toString(),
+                                wifiPass.getText().toString());
+                    }
+                }
                 if (deviceIpView != null) deviceIpView.setText(serverIpDisplay());
                 if (deviceNameView != null) deviceNameView.setText(prefs.deviceName());
                 toast(s.settingsSaved);
@@ -2780,12 +3053,13 @@ public class MainActivity extends Activity {
                             String reply = null;
                             String error = null;
                             try {
-                                reply = doSendCommand("STATUS", 30000);
+                                reply = doSendCommand("STATUS", 60000);
                             } catch (Exception e) {
                                 error = e.getMessage();
                             }
                             recordSent("STATUS", error != null ? "ERROR"
-                                    : reply == null ? "NO_REPLY" : reply);
+                                    : reply == null ? "NO_REPLY" : reply,
+                                    reply == null ? null : lastReplyNet);
                             final String r = reply;
                             final String err = error;
                             runOnUiThread(new Runnable() {
@@ -2932,7 +3206,14 @@ public class MainActivity extends Activity {
                 } finally {
                     sending = false;
                     ui(gen, new Runnable() {
-                        @Override public void run() { setButtonsEnabled(true); }
+                        @Override public void run() {
+                            setButtonsEnabled(true);
+                            // v2.10: segarkan keterangan jaringan
+                            // Riwayat setelah perintah selesai.
+                            if (inHistory) {
+                                setContentView(buildHistoryUi());
+                            }
+                        }
                     });
                 }
             }
@@ -2950,15 +3231,24 @@ public class MainActivity extends Activity {
 
     /** Catat perintah terkirim + hasilnya di Riwayat Aktivitas. */
     private void recordSent(String command, String result) {
-        ActivityLog.add(this, ActivityLog.SENT, command, result);
+        recordSent(command, result, null);
+    }
+
+    /** Sama, beserta jaringan HP Rumah dari balasan perintah (v2.10). */
+    private void recordSent(String command, String result, String[] net) {
+        ActivityLog.add(this, ActivityLog.SENT, command, result,
+                net == null ? null : net[0],
+                net == null ? null : net[1],
+                net == null ? null : net[2]);
     }
 
     private void runCommandFlow(final int gen, String command,
                                 boolean record) throws Exception {
         if ("STATUS".equals(command)) {
-            String reply = doSendCommand("STATUS", 30000);
+            String reply = doSendCommand("STATUS", 60000);
             if (record) {
-                recordSent("STATUS", reply == null ? "NO_REPLY" : reply);
+                recordSent("STATUS", reply == null ? "NO_REPLY" : reply,
+                        reply == null ? null : lastReplyNet);
             }
             if (reply == null) {
                 ui(gen, new Runnable() {
@@ -2994,7 +3284,8 @@ public class MainActivity extends Activity {
         }
 
         if ("WAKE".equals(command)) {
-            String reply = doSendCommand("WAKE", 30000);
+            String reply = doSendCommand("WAKE", 60000);
+            final String[] wakeNet = lastReplyNet;
             if (reply == null) {
                 if (record) recordSent("WAKE", "NO_REPLY");
                 ui(gen, new Runnable() {
@@ -3007,7 +3298,10 @@ public class MainActivity extends Activity {
             }
             if (!"WAKE_SENT".equals(reply)) {
                 if (record) recordSent("WAKE",
-                        reply.startsWith("WAKE_FAIL") ? "WAKE_FAIL" : "ERROR");
+                        reply.endsWith("_FAIL_WRONG_NETWORK")
+                                ? "WAKE_FAIL_WRONG_NETWORK"
+                                : reply.startsWith("WAKE_FAIL")
+                                        ? "WAKE_FAIL" : "ERROR", wakeNet);
                 final String text = translateReply(reply);
                 ui(gen, new Runnable() {
                     @Override public void run() {
@@ -3025,12 +3319,13 @@ public class MainActivity extends Activity {
             });
             boolean confirmedOn = pollUntil(gen, true);
             if (record) recordSent("WAKE",
-                    confirmedOn ? "WAKE_ON" : "WAKE_UNCONFIRMED");
+                    confirmedOn ? "WAKE_ON" : "WAKE_UNCONFIRMED", wakeNet);
             return;
         }
 
         if ("SHUTDOWN".equals(command)) {
-            String reply = doSendCommand("SHUTDOWN", 30000);
+            String reply = doSendCommand("SHUTDOWN", 60000);
+            final String[] shutdownNet = lastReplyNet;
             if (reply == null) {
                 if (record) recordSent("SHUTDOWN", "NO_REPLY");
                 ui(gen, new Runnable() {
@@ -3043,8 +3338,11 @@ public class MainActivity extends Activity {
             }
             if (!"SHUTDOWN_SENT".equals(reply)) {
                 if (record) recordSent("SHUTDOWN",
-                        reply.startsWith("SHUTDOWN_FAIL")
-                                ? "SHUTDOWN_FAIL" : "ERROR");
+                        reply.endsWith("_FAIL_WRONG_NETWORK")
+                                ? "SHUTDOWN_FAIL_WRONG_NETWORK"
+                                : reply.startsWith("SHUTDOWN_FAIL")
+                                        ? "SHUTDOWN_FAIL" : "ERROR",
+                        shutdownNet);
                 final String text = translateReply(reply);
                 ui(gen, new Runnable() {
                     @Override public void run() {
@@ -3062,7 +3360,8 @@ public class MainActivity extends Activity {
             });
             boolean confirmedOff = pollUntil(gen, false);
             if (record) recordSent("SHUTDOWN",
-                    confirmedOff ? "SHUTDOWN_OFF" : "SHUTDOWN_UNCONFIRMED");
+                    confirmedOff ? "SHUTDOWN_OFF" : "SHUTDOWN_UNCONFIRMED",
+                    shutdownNet);
         }
     }
 
@@ -3126,6 +3425,8 @@ public class MainActivity extends Activity {
         final String pass = prefs.pass();
         final Crypto.Signed signed = Crypto.signCommand(pass, command);
         final String[] reply = new String[1];
+        final long[] replyAtMs = new long[1];
+        lastReplyNet = null;
         final Exception[] error = new Exception[1];
         final boolean[] connected = new boolean[1];
         final long since = System.currentTimeMillis() / 1000;
@@ -3147,8 +3448,20 @@ public class MainActivity extends Activity {
                             if (parsed != null && "RPL".equals(parsed.type)
                                     && signed.nonce.equals(parsed.nonce)
                                     && Crypto.verify(pass, parsed)) {
+                                // v2.10: pesan kedua NETINFO membawa
+                                // jaringan HP Rumah; balasan pokok
+                                // tetap seperti versi lama.
+                                String[] net = NetworkGuard.parseNetInfo(
+                                        parsed.payload);
+                                if (net != null) {
+                                    lastReplyNet = net;
+                                    prefs.saveLastHomeNet(
+                                            net[0], net[1], net[3]);
+                                    return reply[0] == null;
+                                }
                                 reply[0] = parsed.payload;
-                                return false;
+                                replyAtMs[0] = System.currentTimeMillis();
+                                return lastReplyNet == null;
                             }
                             return true;
                         }
@@ -3159,6 +3472,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        listener.setDaemon(true);
         listener.start();
 
         synchronized (connected) {
@@ -3172,7 +3486,19 @@ public class MainActivity extends Activity {
         if (!connected[0]) throw new Exception(s.ntfyConnectFail);
 
         Ntfy.post(topic, signed.message);
-        listener.join(timeoutMs + 5000);
+        // Tunggu balasan pokok; sesudahnya beri tenggang singkat
+        // untuk pesan NETINFO (v2.10). HP Rumah versi lama tidak
+        // mengirimnya, jadi jangan menunggu sampai batas penuh.
+        long waitDeadline = System.currentTimeMillis() + timeoutMs + 5000;
+        while (listener.isAlive()
+                && System.currentTimeMillis() < waitDeadline) {
+            if (reply[0] != null && lastReplyNet != null) break;
+            if (reply[0] != null && replyAtMs[0] > 0
+                    && System.currentTimeMillis() - replyAtMs[0] > 2500) {
+                break;
+            }
+            listener.join(100);
+        }
         return reply[0];
     }
 
@@ -3181,6 +3507,7 @@ public class MainActivity extends Activity {
         if ("SHUTDOWN_SENT".equals(reply)) return s.shutdownSentText;
         if ("STATUS_ON".equals(reply)) return s.serverOn;
         if ("STATUS_OFF".equals(reply)) return s.serverOff;
+        if (reply.endsWith("_FAIL_WRONG_NETWORK")) return s.wrongNetworkText;
         if (reply.startsWith("SHUTDOWN_FAIL")) {
             return s.shutdownFail(reply.substring("SHUTDOWN_FAIL".length()).trim());
         }

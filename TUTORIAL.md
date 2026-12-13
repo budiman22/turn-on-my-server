@@ -84,6 +84,13 @@ Yang benar-benar dibutuhkan hanya ini:
 
 - **Dua HP Android**: HP Rumah tinggal di rumah, selalu dicas, terhubung
   Wi-Fi/jaringan yang sama dengan server; HP Saya yang kamu bawa.
+- **Usahakan sebaik-baiknya Wi-Fi sumber dan server berada dalam satu
+  segmen** (misalnya sama-sama 192.168.1.x). Satu segmen adalah susunan
+  ideal: HP Rumah dan server saling menjangkau langsung. Bila jaringanmu
+  terpaksa beda segmen (misalnya jaringan induk 192.168.100.x dan server
+  di belakang router lain 192.168.101.x), aplikasi tetap bisa dipakai,
+  tetapi ikuti langkah pengaman segmen di bagian Pemecahan masalah —
+  itu jalan keluar untuk keadaan terpaksa, bukan susunan yang dianjurkan.
 - **Server terhubung kabel LAN (Ethernet)** dengan **Wake-on-LAN aktif di
   BIOS dan sistem operasi** (lihat Bagian A).
 - **Koneksi internet** untuk relay perintah lewat **ntfy.sh** — gratis dan
@@ -105,6 +112,14 @@ Yang benar-benar dibutuhkan hanya ini:
 
 - ***Two Android phones**: the Home Phone stays at home, always charging,
   on the same Wi-Fi/network as the server; My Phone is the one you carry.*
+- ***Keep the source Wi-Fi and the server on one segment if at all
+  possible** (for example both on 192.168.1.x). One segment is the ideal
+  setup: the Home Phone and the server reach each other directly. If your
+  network is unavoidably split across segments (for example a parent
+  network on 192.168.100.x and the server behind another router on
+  192.168.101.x), the app can still work, but follow the segment
+  safeguards in Troubleshooting — they are a workaround for a forced
+  situation, not the recommended setup.*
 - ***Server on wired LAN (Ethernet)** with **Wake-on-LAN enabled in BIOS
   and OS** (see Part A).*
 - ***An internet connection** for command relay via **ntfy.sh** — free and
@@ -610,3 +625,185 @@ commands); the old key can be removed from `~/.ssh/authorized_keys` on the serve
   Automatically is used only once, is not stored, and is only sent to your
   own server on your home network.*
 - *Never share your Complete Setup Code or any keys.*
+
+- **HP Rumah pindah ke jaringan lain (v2.8).** Bila HP Rumah otomatis
+  pindah ke Wi-Fi lain (segmen berbeda dari server), perintah bisa
+  gagal karena paket bangun tidak menyeberangi segmen. Isi sekali
+  **Nama WiFi server + kata sandinya** di Pengaturan HP Rumah: aplikasi
+  akan menyambung kembali ke WiFi server sendiri saat perintah datang,
+  tanpa melupakan jaringan lain. Bila tetap gagal, HP Saya menampilkan
+  pesan HP Rumah berada di jaringan yang salah. Android dapat meminta
+  persetujuan sekali di awal; fitur ini butuh Android 10 atau lebih baru.
+  *If the Home Phone drifts onto another Wi-Fi (a different segment
+  than the server), commands can fail because the wake packet does not
+  cross segments. Fill in the **server Wi-Fi name + password** once in
+  Home Phone Settings: the app rejoins the server Wi-Fi by itself when
+  a command arrives, without forgetting other networks. If it still
+  fails, My Phone shows that the Home Phone is on the wrong network.
+  Android may ask for approval once at the start; this needs Android
+  10 or newer.*
+
+- **Mengatur WiFi server tanpa mengetik nama (v2.9).** Di HP Rumah:
+  sambungkan HP ke WiFi server seperti biasa, buka Pengaturan, ketuk
+  **Pakai Jaringan Saat Ini** — nama WiFi terisi sendiri. Ketik kata
+  sandi WiFi sekali (Android tidak mengizinkan aplikasi membaca kata
+  sandi tersimpan), ketuk **Uji Sambungan** untuk memastikan benar,
+  lalu Simpan. Android mungkin meminta izin sekali untuk membaca nama
+  WiFi; izin itu hanya untuk nama jaringan, bukan melacak lokasi.
+  *Set up the server Wi-Fi without typing its name (v2.9). On the Home
+  Phone: connect the phone to the server Wi-Fi as usual, open
+  Settings, tap **Use Current Network** — the Wi-Fi name fills in by
+  itself. Type the Wi-Fi password once (Android does not let apps read
+  saved Wi-Fi passwords), tap **Test Connection** to make sure it is
+  right, then Save. Android may ask once for permission to read the
+  Wi-Fi name; that permission is only for the network name, not for
+  location tracking.*
+
+- **Melihat jaringan HP Rumah di Riwayat (v2.10).** Buka
+  **Riwayat**: di pojok atas ada keterangan jaringan HP Rumah saat
+  ini, misalnya "WiFi Server · 192.168.101.x". Titik hijau artinya
+  satu segmen dengan server (perintah bisa sampai), oranye artinya
+  beda segmen (HP Rumah sedang di jaringan lain), abu artinya belum
+  diketahui atau tidak terbaca. Di HP Saya keterangan itu adalah
+  jaringan HP Rumah terakhir yang diketahui dari balasan perintah.
+  Setiap catatan perintah juga menyebut jaringan HP Rumah saat
+  perintah datang, dan bila aplikasi menyambung kembali ke WiFi
+  server sendiri, itu tercatat juga.
+  *See the Home Phone network in History (v2.10). Open **History**:
+  at the top there is a note of the Home Phone's current network,
+  for example "WiFi Server · 192.168.101.x". A green dot means the
+  same segment as the server (commands can get through), orange
+  means a different segment (the Home Phone is on another network),
+  grey means not known yet or unreadable. On My Phone the note is
+  the Home Phone network last known from a command reply. Each
+  command record also names the Home Phone network when the command
+  arrived, and if the app rejoined the server Wi-Fi by itself, that
+  is recorded too.*
+
+- **HP Rumah kabur ke jaringan beda segmen — sejarah perbaikan
+  v2.8–v2.11 dan langkah pastinya.** Ini ditulis runtut dari kejadian
+  nyata supaya langkahnya akurat, bukan tebakan.
+
+  *Temuan:* HP Rumah otomatis pindah ke jaringan induk beda segmen
+  (misalnya 192.168.100.x) saat sinyal Wi-Fi server (misalnya
+  192.168.101.x) lemah. Broadcast Wake-on-LAN tidak menyeberangi
+  segmen, jadi perintah gagal 6 kali tanpa sebab yang jelas.
+
+  *Penjelasan segmen:* bila HP Rumah dan server masih satu segmen,
+  SSID apa pun di segmen itu tidak masalah. Beda segmen, perintah
+  tidak sampai. Segmen menentukan perlu menyambung kembali atau
+  tidak; SSID Wi-Fi server yang tersimpan menentukan menyambung ke
+  mana. **Susunan ideal tetap satu segmen** (lihat Syarat); langkah
+  di bawah adalah jalan keluar bila terpaksa beda segmen.
+
+  *v2.8:* aplikasi mendeteksi segmen HP Rumah, berusaha menyambung
+  kembali ke Wi-Fi server saat perintah datang, dan bila tetap gagal
+  HP Saya menampilkan pesan jelas "HP Rumah berada di jaringan yang
+  salah", tidak diam. *v2.9:* tombol **Pakai Jaringan Saat Ini**
+  mengisi nama Wi-Fi otomatis dan **Uji Sambungan** memeriksa kata
+  sandi saat pengaturan; kata sandi tetap diketik sekali karena
+  Android melarang aplikasi membaca kata sandi Wi-Fi tersimpan.
+  *v2.10:* kartu jaringan di pojok atas **Riwayat** (hijau = satu
+  segmen, oranye = beda segmen, abu = belum diketahui) dan baris
+  jaringan pada tiap catatan perintah.
+
+  *Uji nyata v2.10 gagal:* Android menampilkan dialog "Sambungkan ke
+  perangkat? … Batal | Sambung" yang butuh ketukan orang — fatal di
+  rumah kosong. Ditemukan juga bug kode: permintaan sambungan masih
+  mensyaratkan `NET_CAPABILITY_INTERNET`, padahal jaringan cara ini
+  lokal untuk aplikasi saja.
+
+  *v2.11:* syarat internet itu dibuang, dan tombol **Daftarkan
+  Jaringan Server** mendaftarkan Wi-Fi server sebagai jaringan saran
+  sistem (`WifiNetworkSuggestion`, persetujuan sekali). Uji nyata
+  berikutnya: saran saja **tidak cukup kuat** melawan jaringan induk
+  yang tersimpan — jaringan tersimpan dinilai Android lebih tinggi
+  daripada saran, dan sambungan manual dianggap sudah cukup baik,
+  jadi HP Rumah tidak ditarik kembali.
+
+  *Langkah penentu, terbukti berhasil* di Samsung Galaxy A11
+  Android 12: di HP Rumah, matikan **Sambung otomatis** khusus untuk
+  jaringan induk itu (Pengaturan → Sambungan → Wi-Fi → ketuk jaringan
+  induk → matikan Sambung otomatis). Jaringannya **tidak dilupakan**
+  dan tetap bisa disambung manual kapan pun; HP Rumah hanya tidak
+  kabur sendiri lagi dari Wi-Fi server.
+
+  *Langkah pasti lengkap:*
+  1. Pasang versi terbaru di kedua HP (pasang menimpa, pengaturan
+     lama tetap).
+  2. Sambungkan HP Rumah ke Wi-Fi server.
+  3. Di aplikasi HP Rumah → Pengaturan: ketuk **Pakai Jaringan Saat
+     Ini**, ketik kata sandi Wi-Fi sekali, **Uji Sambungan** harus
+     berhasil, ketuk **Daftarkan Jaringan Server**, setujui
+     persetujuan Android sekali bila muncul, lalu Simpan.
+  4. Di pengaturan Wi-Fi HP Rumah, matikan **Sambung otomatis**
+     khusus jaringan induk/beda segmen yang membuat HP Rumah kabur.
+  5. Sambungkan kembali HP Rumah ke Wi-Fi server, buka aplikasi
+     sekali supaya layanan penerima jalan, lalu kunci layar.
+  6. Kirim perintah dari HP Saya tanpa menyentuh HP Rumah. Berhasil
+     tanpa dialog dan tanpa orang di rumah.
+
+  *Home Phone drifting to a different segment — the v2.8–v2.11 fix
+  history and the exact steps, written in order from a real case so
+  the steps are accurate, not guessed.*
+
+  *Finding: the Home Phone automatically moved to a parent network on
+  a different segment (for example 192.168.100.x) when the server
+  Wi-Fi signal (for example 192.168.101.x) was weak. Wake-on-LAN
+  broadcast does not cross segments, so commands failed 6 times with
+  no clear reason.*
+
+  *Segments explained: if the Home Phone and server are still on one
+  segment, any SSID on that segment is fine. On different segments,
+  commands do not get through. The segment decides whether a rejoin
+  is needed; the saved server Wi-Fi SSID decides where to rejoin.
+  **One segment remains the ideal setup** (see Requirements); the
+  steps below are the workaround when different segments are forced.*
+
+  *v2.8: the app detects the Home Phone segment, tries to rejoin the
+  server Wi-Fi when a command arrives, and if that still fails My
+  Phone shows a clear "Home Phone is on the wrong network" message
+  instead of silence. v2.9: **Use Current Network** fills the Wi-Fi
+  name automatically and **Test Connection** checks the password
+  during setup; the password is still typed once because Android
+  forbids apps from reading saved Wi-Fi passwords. v2.10: a network
+  card at the top of **History** (green = same segment, orange =
+  different segment, grey = unknown) and a network line on every
+  command record.*
+
+  *The real v2.10 test failed: Android showed a "Connect to device?
+  … Cancel | Connect" dialog that needs a human tap — fatal in an
+  empty house. A code bug was also found: the join request still
+  required `NET_CAPABILITY_INTERNET`, while this kind of network is
+  local to the app.*
+
+  *v2.11: that internet requirement was removed, and **Register
+  Server Network** registers the server Wi-Fi as a system network
+  suggestion (`WifiNetworkSuggestion`, approved once). The next real
+  test showed a suggestion alone is **not strong enough** against a
+  saved parent network — Android ranks saved networks above
+  suggestions, and a manual connection counts as good enough, so the
+  Home Phone was not pulled back.*
+
+  *The decisive step, proven on a Samsung Galaxy A11, Android 12: on
+  the Home Phone, turn off **Auto-connect** for that parent network
+  only (Settings → Connections → Wi-Fi → tap the parent network →
+  turn off Auto-connect). The network is **not forgotten** and can
+  still be joined manually any time; the Home Phone simply stops
+  drifting away from the server Wi-Fi by itself.*
+
+  *Complete exact steps:*
+  *1. Install the latest version on both phones (install over the
+     old one; settings are kept).*
+  *2. Connect the Home Phone to the server Wi-Fi.*
+  *3. In the app on the Home Phone → Settings: tap **Use Current
+     Network**, type the Wi-Fi password once, **Test Connection**
+     must succeed, tap **Register Server Network**, approve the
+     one-time Android approval if shown, then Save.*
+  *4. In the Home Phone Wi-Fi settings, turn off **Auto-connect**
+     for the parent/different-segment network that makes the Home
+     Phone drift away.*
+  *5. Reconnect the Home Phone to the server Wi-Fi, open the app
+     once so the receiver service runs, then lock the screen.*
+  *6. Send a command from My Phone without touching the Home Phone.
+     It succeeds with no dialog and nobody at home.*

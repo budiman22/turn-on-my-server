@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="id.ckom.remote"
-    android:versionCode="18"
-    android:versionName="2.7">
+    android:versionCode="22"
+    android:versionName="2.11">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -13,11 +13,28 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- v2.8: HP Rumah mendeteksi segmen jaringannya dan, bila pindah
+         ke jaringan lain, meminta Android menyambungkannya kembali ke
+         WiFi server (WifiNetworkSpecifier). Hanya soket aplikasi yang
+         diikat ke jaringan itu; jaringan lain pengguna tidak diubah. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation" />
+    <!-- v2.9: membaca nama WiFi yang sedang tersambung untuk tombol
+         Pakai Jaringan Saat Ini. Android 13+ memakai
+         NEARBY_WIFI_DEVICES di atas; Android di bawah 13 mensyaratkan
+         izin lokasi untuk nama WiFi. Hanya membaca nama jaringan,
+         tidak melacak lokasi, dan hanya diminta saat tombol ditekan. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
 
     <application
         android:label="Turn On My Server"
-        android:icon="@drawable/ic_launcher"
-        android:roundIcon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false">
         <activity

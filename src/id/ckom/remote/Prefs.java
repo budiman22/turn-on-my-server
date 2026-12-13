@@ -107,6 +107,19 @@ public class Prefs {
     public String serverIp() { return sp.getString("server_ip", ""); }
     public String sshUser() { return sp.getString("ssh_user", ""); }
 
+    // v2.8: WiFi server untuk HP Rumah. Diisi sekali oleh pengguna,
+    // dipakai aplikasi menyambung kembali ke segmen server bila HP
+    // Rumah otomatis pindah ke jaringan lain. Tersimpan privat di HP
+    // ini saja, tidak ikut kode pengaturan lengkap.
+    public String wifiSsid() { return sp.getString("wifi_ssid", ""); }
+    public String wifiPass() { return sp.getString("wifi_pass", ""); }
+    public void saveWifi(String ssid, String pass) {
+        sp.edit()
+            .putString("wifi_ssid", ssid == null ? "" : ssid.trim())
+            .putString("wifi_pass", pass == null ? "" : pass)
+            .apply();
+    }
+
     /** Pengaturan server sudah diisi sungguhan (bukan kosong/contoh). */
     public boolean serverConfigured() {
         return !mac().isEmpty() && !EXAMPLE_MAC.equals(mac())
@@ -200,6 +213,29 @@ public class Prefs {
         }
         sp.edit().putString("nonce_cache", kept.toString()).apply();
         return !seen;
+    }
+
+    // v2.10: jaringan HP Rumah terakhir yang diketahui HP Saya dari
+    // balasan perintah (nama + segmen + satu segmen dengan server?),
+    // untuk keterangan di pojok atas Riwayat Aktivitas. Kosong =
+    // belum pernah ada balasan, tampilkan "belum diketahui".
+    public String lastHomeNetSsid() {
+        return sp.getString("last_home_net_ssid", "");
+    }
+    public String lastHomeNetSegment() {
+        return sp.getString("last_home_net_segment", "");
+    }
+    /** "1" satu segmen, "0" beda segmen, "" belum diketahui. */
+    public String lastHomeNetSame() {
+        return sp.getString("last_home_net_same", "");
+    }
+    public void saveLastHomeNet(String ssid, String segment, String same) {
+        sp.edit()
+            .putString("last_home_net_ssid", ssid == null ? "" : ssid)
+            .putString("last_home_net_segment",
+                    segment == null ? "" : segment)
+            .putString("last_home_net_same", same == null ? "" : same)
+            .apply();
     }
 
     public String log() { return sp.getString("log", ""); }
